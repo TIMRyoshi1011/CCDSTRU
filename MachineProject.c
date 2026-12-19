@@ -289,6 +289,7 @@ void checkGameOver()
     if (boardFull()) {
         displayBoard();
         printf("Dos Wins!\n");
+        over = 1;
     }
 }
 
