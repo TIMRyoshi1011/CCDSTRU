@@ -18,25 +18,12 @@ typedef struct
 // Global variables
 Set Uno = {{{0}}};  // Player Uno's set
 Set Tres = {{{0}}}; // Player Tres's set
-Set F;          // Set of remaining pairs (P - Uno - Tres)
-int turn = 1;   // 1 = Uno's turn, 0 = Tres' turn
-int go = 0;     // 1 = make a move, 0 = remove a move
-int over = 0;   // 1 = game over, 0 = still playing
+Set F;              // Set of remaining pairs (P - Uno - Tres)
+int turn = 1;       // 1 = Uno's turn, 0 = Tres' turn
+int go = 0;         // 1 = make a move, 0 = remove a move
+int over = 0;       // 1 = game over, 0 = still playing
 
 char board[4][4]; // board
-
-/*
-Updates: 
-1. Updated Set Uno {0} and Set Tres {0} w/ multiple brackets.
-2. Moved char board[4][4] from displayBoard() to outside as a global variable
-3. Moved nested for loop from displayBoard() to GridP() to initialize board
-4. Placed displayBoard() inside main() function just as the while loop starts
-5. Implemented isInSet() and nextPlayerMove() functions
-- Marcus 
-
-Notes:
-printSet() is not printing the way it should be (idk how to fix this)
-*/
 
 // Winning relation set
 Set C[MAX_REL] =
@@ -44,10 +31,8 @@ Set C[MAX_REL] =
         {{{1, 1}, {1, 2}, {1, 3}, {1, 4}}, 4},
         {{{1, 1}, {2, 2}, {3, 3}, {4, 4}}, 4},
         {{{1, 4}, {2, 3}, {3, 2}, {4, 1}}, 4},
-        {{{4, 1}, {4, 2}, {4, 3}, {4, 4}}, 4}
-    };
+        {{{4, 1}, {4, 2}, {4, 3}, {4, 4}}, 4}};
 
-// Function to initialize the grid P set (A x A) (Shan)
 void GridP()
 {
     int index = 0;
@@ -72,7 +57,6 @@ void GridP()
     }
 }
 
-// Function to print the board + player moves(Shan)
 void displayBoard()
 {
     // loop for Uno moves
@@ -93,7 +77,6 @@ void displayBoard()
     }
 }
 
-// Print current set (Shan)
 void printSet(Set *set, const char *name)
 {
     printf("%s: {", name);
@@ -106,78 +89,269 @@ void printSet(Set *set, const char *name)
     printf("}\n");
 }
 
-// To check if pair is in set (Marcus)
-int isInSet(Pair pos) 
+int isInSet(Pair pos)
 {
-    for (int i = 0; i < MAX_REL; i++) {
-        for (int j = 0; j < C[i].size; j++) {
-            if (C[i].pairs[j].x == pos.x && C[i].pairs[j].y == pos.y) {
+    for (int i = 0; i < MAX_REL; i++)
+    {
+        for (int j = 0; j < C[i].size; j++)
+        {
+            if (C[i].pairs[j].x == pos.x && C[i].pairs[j].y == pos.y)
+            {
                 return 1;
             }
         }
     }
     return 0;
 }
+void addToSet(Pair pos)
+{
+    int i, j;
 
-// Next player (Marcus)
-void nextPlayerMove(Pair pos) 
+    if (turn) // Uno's turn
+    {
+        Uno.pairs[Uno.size] = pos;
+        Uno.size++;
+    }
+    else // Tres' turn
+    {
+        Tres.pairs[Tres.size] = pos;
+        Tres.size++;
+    }
+
+    // Remove from available positions (Set F)
+    for (i = 0; i < F.size; i++)
+    {
+        if (F.pairs[i].x == pos.x && F.pairs[i].y == pos.y)
+        {
+            // Shift elements left
+            for (j = i; j < F.size - 1; j++)
+            {
+                F.pairs[j] = F.pairs[j + 1];
+            }
+            F.size--; // Reduce set size
+        }
+    }
+}
+
+void nextPlayerMove(Pair pos)
 {
     pos.x--;
     pos.y--;
 
-    if (pos.x < 0 || pos.x >= SIZE || pos.y < 0 || pos.y >= SIZE || board[pos.x][pos.y] != ' ') {
-        printf("Invalid move! Try again.\n");
+    if (pos.x < 0 || pos.x >= SIZE || pos.y < 0 || pos.y >= SIZE || board[pos.x][pos.y] != ' ')
+    {
+        printf("Invalid input. Enter values between 1 and 4.\n");
         return;
     }
 
     board[pos.x][pos.y] = turn ? 'U' : 'T';
-    turn = !turn;
+    addToSet((Pair){pos.x + 1, pos.y + 1}); // Add move to the player's set
+
+    // Switch turn: Uno -> Tres -> Dos -> Uno
+    if (turn == 1)
+        turn = 0; // Next turn is Tres
+    else if (turn == 0)
+        turn = 2; // Next turn is Dos
+    else
+        turn = 1; // Next turn is Uno
 }
-/*
-void addToSet() // to add a pair to a set
 
-void removeFromSet() // Remove pair from set
+void removeFromSet(Set *set, Pair pos)
+{
+    int i, j;
+    for (i = 0; i < set->size; i++)
+    {
+        if (set->pairs[i].x == pos.x && set->pairs[i].y == pos.y)
+        {
+            // Add back to the available grid (Set F)
+            F.pairs[F.size] = set->pairs[i];
+            F.size++;
 
-int winningSet() // check if theres a player with a winning set
+            // Shift elements left
+            for (j = i; j < set->size - 1; j++)
+            {
+                set->pairs[j] = set->pairs[j + 1];
+            }
+            set->size--; // Reduce set size
 
-void checkGameOver() // check if game over
+            board[pos.x - 1][pos.y - 1] = ' '; // Remove from the grid
+            return;
+        }
+    }
+}
 
-*/
+void dosTurn()
+{
+    int row, col;
+    Pair pos;
+    int valid = 0; // Flag to check if the input is valid
+
+    printf("\nSelect a pair to remove from Uno or Tres.\n");
+
+    while (valid == 0) // Continue until a valid move is made
+    {
+        printf("Enter row and column of the pair to remove (1-4): ");
+        scanf("%d %d", &row, &col);
+
+        pos.x = row;
+        pos.y = col;
+
+        // Check if pair is in Uno
+        int inUno = 0, inTres = 0, i;
+        for (i = 0; i < Uno.size; i++)
+        {
+            if (Uno.pairs[i].x == pos.x && Uno.pairs[i].y == pos.y)
+            {
+                inUno = 1;
+            }
+        }
+
+        // Check if pair is in Tres
+        for (i = 0; i < Tres.size; i++)
+        {
+            if (Tres.pairs[i].x == pos.x && Tres.pairs[i].y == pos.y)
+            {
+                inTres = 1;
+            }
+        }
+
+        // If valid pair found, remove from the respective set and update the board
+        if (inUno)
+        {
+            removeFromSet(&Uno, pos);
+            board[row - 1][col - 1] = ' '; // Remove from board
+            printf("Pair (%d, %d) removed from Uno!\n", row, col);
+            valid = 1; // Set valid to 1 to exit the loop
+        }
+        else if (inTres)
+        {
+            removeFromSet(&Tres, pos);
+            board[row - 1][col - 1] = ' '; // Remove from board
+            printf("Pair (%d, %d) removed from Tres!\n", row, col);
+            valid = 1; // Set valid to 1 to exit the loop
+        }
+        else
+        {
+            printf("Invalid choice! The pair is not in Uno or Tres. Please try again.\n");
+        }
+    }
+
+    displayBoard(); // Display the updated board after the move
+    turn = 0;       // Next turn is Tres
+}
+
+int winningSet(char player)
+{
+    for (int i = 0; i < MAX_REL; i++)
+    {
+        int win = 1;
+
+        for (int j = 0; j < MAX_REL; j++)
+        {
+            int x = (C[i].pairs[j].x) - 1; // -1 to subtract the number to match the index of the array
+            int y = (C[i].pairs[j].y) - 1; // -1 to subtract the number to match the index of the array
+
+            if (board[x][y] != player)
+            {
+                win = 0;
+                break;
+            }
+        }
+
+        if (win)
+            return 1;
+    }
+    return 0;
+}
+
+int boardFull() {
+    for (int i = 0; i < SIZE; i++) 
+        for (int j = 0; j < SIZE; j++) 
+            if (board[i][j] == ' ') 
+                return 0;
+    return 1;
+}
+
+void checkGameOver()
+{
+    if (winningSet('U'))
+    {
+        displayBoard();
+        printf("Uno Wins!\n");
+        over = 1;
+    }
+    if (winningSet('T'))
+    {
+        displayBoard();
+        printf("Tres Wins!\n");
+        over = 1;
+    }
+    if (boardFull()) {
+        displayBoard();
+        printf("Dos Wins!\n");
+    }
+}
 
 int main()
 {
     GridP(); // Initialize the game board
 
-    printf("Starting Game\n");
+    printf("Starting 3-Player Game\n");
 
     int row, col; // Variables to store user input
+    Pair pos;     // Pair for the user’s move
 
     // Main game loop
     while (over == 0)
     {
         displayBoard();
-        // Ask for user input
-        printf("\nEnter row and column (1-4): ");
-        scanf("%d %d", &row, &col);
 
-        // Validate input range
-        if (row < 1 || row > 4 || col < 1 || col > 4)
+        // Display whose turn it is
+        if (turn == 1)
         {
-            printf("Invalid input. Enter values between 1 and 4.\n");
-            continue; // Prompt the user again
+            printf("\nUno's turn.\n");
+        }
+        else if (turn == 2)
+        {
+            printf("\nDos' turn.\n");
+            dosTurn(); // Dos' turn to remove a pair
+            turn = 1; // to revert turn back to 1
+            printf("\nUno's turn.\n"); //to display its uno's turn
+        }
+        else
+        {
+            printf("\nTres' turn.\n");
         }
 
-        // Create the pair from user input
-        Pair pos = {row, col};
+        // Ask for user input for Uno or Tres
+        if (turn != 2) // Only ask for input if it's not Dos' turn
+        {
+            printf("Enter row and column (1-4): ");
+            scanf("%d %d", &row, &col);
 
-        // Process the move
-        nextPlayerMove(pos);
-        checkGameOver();
+            // Validate input range
+            if (row < 1 || row > 4 || col < 1 || col > 4)
+            {
+                printf("Invalid input. Enter values between 1 and 4.\n");
+            }
+            else
+            {
+                pos.x = row;
+                pos.y = col;
 
-        // Print the sets
-        printSet(&Uno, "Uno");
-        printSet(&Tres, "Tres");
-        printSet(&F, "F");
+                // Process the move for Uno or Tres
+                nextPlayerMove(pos);
+
+                // check for the winner
+                checkGameOver();
+
+                // Print the sets for Uno, Tres, and F
+                printf("\n");
+                printSet(&Uno, "Uno");
+                printSet(&Tres, "Tres");
+                printSet(&F, "F");
+            }
+        }
     }
 
     printf("\nGame Over!\n");
